@@ -2,6 +2,13 @@
 
 namespace drugov
 {
+#include <limits>
+
+namespace drugov
+{
+  const int error_invalid_input = 1;
+  const int error_calculation = 2;
+
   int process()
   {
     int n = 0;
@@ -12,6 +19,11 @@ namespace drugov
     {
       std::cerr << "invalid input\n";
       return 1;
+
+    if (not(std::cin >> n))
+    {
+      std::cerr << "invalid input\n";
+      return error_invalid_input;
     }
 
     if (n == 0)
