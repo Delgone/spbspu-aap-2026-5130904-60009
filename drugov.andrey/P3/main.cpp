@@ -1,122 +1,111 @@
 #include <cstddef>
+#include <exception>
 #include <fstream>
 #include <iostream>
 
 namespace drugov
 {
-  bool run(std::istream &input, std::ostream &output, int mode)
-  {
-    size_t rows = 0;
-    size_t cols = 0;
+  const std::size_t max_matrix_size = 10000;
+  const int expected_args = 4;
+  const int mode_invalid = 0;
+  const int mode_fixed = 1;
+  const int mode_dynamic = 2;
+  const int error_args = 1;
+  const int error_matrix = 2;
 
-    if (!(input >> rows >> cols))
+  int parseMode(const char *str)
+  {
+    if (str[0] == '1' and str[1] == '\0')
+    {
+      return mode_fixed;
+    }
+    if (str[0] == '2' and str[1] == '\0')
+    {
+      return mode_dynamic;
+    }
+    return mode_invalid;
+  }
+
+  bool isLowerTriangular(const int *matrix, std::size_t rows, std::size_t cols)
+  {
+    if (rows == 0 or cols == 0 or rows != cols)
     {
       return false;
     }
-
-    constexpr size_t MAX_MATRIX_SIZE = 10000;
-    int fixed_matrix[MAX_MATRIX_SIZE];
-    int *matrix = nullptr;
-
-    if (mode == 1)
+    for (std::size_t r = 0; r < rows; ++r)
     {
-      matrix = fixed_matrix;
-    }
-    else
-    {
-      if (rows * cols > 0)
+      for (std::size_t c = r + 1; c < cols; ++c)
       {
-        try
+        if (matrix[r * cols + c] != 0)
         {
-          matrix = new int[rows * cols];
-        }
-        catch (...)
-        {
-          throw 2;
+          return false;
         }
       }
     }
+    return true;
+  }
 
-    for (size_t i = 0; i < rows * cols; ++i)
+  void increaseSpiral(int *matrix, std::size_t rows, std::size_t cols)
+  {
+    std::size_t top = 0;
+    std::size_t bottom = rows;
+    std::size_t left = 0;
+    std::size_t right = cols;
+    int current_inc = 1;
+
+    while (left < right and top < bottom)
+    {
+      for (std::size_t c = left; c < right; ++c)
+      {
+        matrix[(bottom - 1) * cols + c] += current_inc;
+        current_inc++;
+      }
+      bottom--;
+
+      for (std::size_t r = bottom; r > top; --r)
+      {
+        matrix[(r - 1) * cols + (right - 1)] += current_inc;
+        current_inc++;
+      }
+      right--;
+
+      if (top < bottom)
+      {
+        for (std::size_t c = right; c > left; --c)
+        {
+          matrix[top * cols + (c - 1)] += current_inc;
+          current_inc++;
+        }
+        top++;
+      }
+
+      if (left < right)
+      {
+        for (std::size_t r = top; r < bottom; ++r)
+        {
+          matrix[r * cols + left] += current_inc;
+          current_inc++;
+        }
+        left++;
+      }
+    }
+  }
+
+  bool solve(std::istream &input, std::ostream &output, int *matrix, std::size_t rows, std::size_t cols)
+  {
+    for (std::size_t i = 0; i < rows * cols; ++i)
     {
       if (!(input >> matrix[i]))
       {
-        if (mode == 2)
-        {
-          delete[] matrix;
-        }
         return false;
       }
     }
 
-    bool is_lower_triangular = true;
-
-    if (rows == 0 || cols == 0 || rows != cols)
-    {
-      is_lower_triangular = false;
-    }
-    else
-    {
-      for (size_t r = 0; r < rows; ++r)
-      {
-        for (size_t c = 0; c < cols; ++c)
-        {
-          if (r < c && matrix[r * cols + c] != 0)
-          {
-            is_lower_triangular = false;
-          }
-        }
-      }
-    }
-
-    if (rows > 0 && cols > 0)
-    {
-      int top = 0;
-      int bottom = rows - 1;
-      int left = 0;
-      int right = cols - 1;
-      int current_inc = 1;
-
-      while (left <= right && top <= bottom)
-      {
-        for (int c = left; c <= right; ++c)
-        {
-          matrix[bottom * cols + c] += current_inc;
-          current_inc++;
-        }
-        bottom--;
-
-        for (int r = bottom; r >= top; --r)
-        {
-          matrix[r * cols + right] += current_inc;
-          current_inc++;
-        }
-        right--;
-
-        if (top <= bottom)
-        {
-          for (int c = right; c >= left; --c)
-          {
-            matrix[top * cols + c] += current_inc;
-            current_inc++;
-          }
-          top++;
-        }
-
-        if (left <= right)
-        {
-          for (int r = top; r <= bottom; ++r)
-          {
-            matrix[r * cols + left] += current_inc;
-            current_inc++;
-          }
-          left++;
-        }
-      }
-    }
+    const bool is_lower_triangular = isLowerTriangular(matrix, rows, cols);
+    increaseSpiral(matrix, rows, cols);
 
     output << rows << " " << cols;
-    for (size_t i = 0; i < rows * cols; ++i)
+    for (std::size_t i = 0; i < rows * cols; ++i)
     {
       output << " " << matrix[i];
     }
@@ -130,68 +119,93 @@ namespace drugov
     {
       output << "false\n";
     }
+    return output.good();
+  }
 
-    if (mode == 2)
+  bool runFixed(std::istream &input, std::ostream &output)
+  {
+    std::size_t rows = 0;
+    std::size_t cols = 0;
+    if (!(input >> rows >> cols))
     {
-      delete[] matrix;
+      return false;
+    }
+    if (cols != 0 and rows > max_matrix_size / cols)
+    {
+      return false;
     }
 
-    return output.good();
+    int matrix[max_matrix_size];
+    return solve(input, output, matrix, rows, cols);
+  }
+
+  bool runDynamic(std::istream &input, std::ostream &output)
+  {
+    std::size_t rows = 0;
+    std::size_t cols = 0;
+    if (!(input >> rows >> cols))
+    {
+      return false;
+    }
+
+    int *matrix = new int[rows * cols];
+    const bool result = solve(input, output, matrix, rows, cols);
+    delete[] matrix;
+    return result;
   }
 }
 
 int main(int argc, char **argv)
 {
+  if (argc != drugov::expected_args)
+  {
+    std::cerr << "wrong number of arguments\n";
+    return drugov::error_args;
+  }
+
+  const int mode = drugov::parseMode(argv[1]);
+  if (mode == drugov::mode_invalid)
+  {
+    std::cerr << "first argument must be 1 or 2\n";
+    return drugov::error_args;
+  }
+
+  std::ifstream input_file(argv[2]);
+  if (!input_file)
+  {
+    std::cerr << "cannot open input file\n";
+    return drugov::error_args;
+  }
+
+  std::ofstream output_file(argv[3]);
+  if (!output_file)
+  {
+    std::cerr << "cannot open output file\n";
+    return drugov::error_args;
+  }
+
+  bool result = false;
   try
   {
-    if (argc != 4)
+    if (mode == drugov::mode_fixed)
     {
-      return 1;
-    }
-
-    const char *const mode_str = argv[1];
-    const char *const input_path = argv[2];
-    const char *const output_path = argv[3];
-
-    int mode = 0;
-    if (mode_str[0] == '1' && mode_str[1] == '\0')
-    {
-      mode = 1;
-    }
-    else if (mode_str[0] == '2' && mode_str[1] == '\0')
-    {
-      mode = 2;
+      result = drugov::runFixed(input_file, output_file);
     }
     else
     {
-      return 1;
+      result = drugov::runDynamic(input_file, output_file);
     }
-
-    std::ifstream input_file{input_path};
-    if (!input_file)
-    {
-      return 1;
-    }
-
-    std::ofstream output_file{output_path};
-    if (!output_file)
-    {
-      return 1;
-    }
-
-    if (!drugov::run(input_file, output_file, mode))
-    {
-      return 1;
-    }
-
-    return 0;
   }
-  catch (int error)
+  catch (const std::exception &e)
   {
-    return error;
+    std::cerr << e.what() << "\n";
+    return drugov::error_matrix;
   }
-  catch (...)
+
+  if (!result)
   {
-    return 3;
+    std::cerr << "invalid matrix\n";
+    return drugov::error_matrix;
   }
+  return 0;
 }
