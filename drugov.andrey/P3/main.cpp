@@ -148,7 +148,7 @@ namespace drugov
       return false;
     }
 
-    int *matrix = new int[rows * cols];
+    int *const matrix = new int[rows * cols];
     const bool result = solve(input, output, matrix, rows, cols);
     delete[] matrix;
     return result;
